@@ -10,7 +10,7 @@
 <!--
   ────────────────────────────────────────────────────────────────
   FILE: index.html  (cecepieceshub — Business Hub)
-  LAST UPDATED: 2026-11-11_2250 UTC
+  LAST UPDATED: 2026-12-08_0045 UTC
   CHANGE: 2026-11-11_2250 — QA fixes. SAVES: when the sign-in lapsed (tablet left
           open, keep-alive paused) the hub fell back to the public key, Supabase
           ignored the change, and the hub still said "✅ saved" — prices, piece edits,
@@ -2684,7 +2684,10 @@ async function onAuthSubmit(e) {
     document.getElementById('loadingScreen').classList.remove('hidden');
     await startHub();
   } catch(ex) {
-    err.textContent = ex.message || 'Sign-in failed. Check your email and password.';
+    const m = String((ex && ex.message) || '');
+    err.textContent = /Failed to fetch|NetworkError|Load failed|network/i.test(m)
+      ? "Can't reach the hub's database server. Check your internet connection. If it's working, the Supabase project may be paused: open supabase.com/dashboard, pick the project and click \"Restore project\", then try again in a few minutes."
+      : (m || 'Sign-in failed. Check your email and password.');
     err.classList.add('show');
   } finally {
     btn.disabled = false; btn.textContent = 'Sign In';
