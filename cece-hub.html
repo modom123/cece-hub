@@ -10,7 +10,11 @@
 <!--
   ────────────────────────────────────────────────────────────────
   FILE: index.html  (cecepieceshub — Business Hub)
-  LAST UPDATED: 2026-11-11_2250 UTC
+  LAST UPDATED: 2026-12-10_0110 UTC
+  CHANGE: 2026-12-10_0110 — Gallery Walk on/off: a switch at the top of the Gallery
+          Walk page turns the website's scrolling intro gallery on or off. It saves
+          straight away (public gallery row 'walk', data.enabled) and keeps the
+          chosen pictures, so turning it back on brings the same 10 frames back.
   CHANGE: 2026-11-11_2250 — QA fixes. SAVES: when the sign-in lapsed (tablet left
           open, keep-alive paused) the hub fell back to the public key, Supabase
           ignored the change, and the hub still said "✅ saved" — prices, piece edits,
@@ -898,6 +902,17 @@ tr:hover td{background:var(--bg)}
             <button class="btn btn-ghost btn-sm" onclick="gwReset()">↺ Default pieces</button>
             <button class="btn btn-ghost btn-sm" onclick="window.open('https://www.cecespieces.shop/','_blank')">👁 View website</button>
             <button class="btn btn-amber btn-sm" id="gw-save" onclick="gwSave()">💾 Save &amp; publish</button>
+          </div>
+        </div>
+        <!-- On/off switch for the website's intro gallery (added 2026-12-10_0110 UTC) -->
+        <div style="display:flex;align-items:center;gap:12px;border:1px solid var(--border);border-radius:9px;padding:10px 12px;margin-bottom:10px">
+          <label class="toggle-switch" title="Show or hide the scrolling gallery when people open your website">
+            <input type="checkbox" id="gw-enabled" checked onchange="gwSetEnabled(this.checked)">
+            <span class="toggle-slider"></span>
+          </label>
+          <div>
+            <div style="font-size:.8rem;font-weight:600" id="gw-enabled-label">Intro gallery is ON</div>
+            <div style="font-size:.68rem;color:var(--muted);line-height:1.5">When on, visitors walk through the gallery before entering the site. When off, the website opens straight to the home page (and the “Walk the Gallery” link is hidden). Your pictures are kept either way.</div>
           </div>
         </div>
         <div style="font-size:.74rem;color:var(--muted);line-height:1.6">Visitors walk past these 10 frames before entering the site. Tap <b>Change picture</b> to pick any photo — shop pieces, colorways, photos not in the shop yet, or a new upload. Placard names come from the shop automatically; type a name only to override it.</div>
@@ -4440,6 +4455,7 @@ const GW_DEFAULT = ['81746D25-6F5A-426B-8BB6-6EC446155E6D.jpeg','IMG_4081.jpeg',
 const GW_ROMAN = ['I','II','III','IV','V','VI','VII','VIII','IX','X'];
 // Photos in the website repo as of 2026-10-21 (fallback if GitHub's file list can't be reached).
 const GW_KNOWN_PHOTOS = ["81746D25-6F5A-426B-8BB6-6EC446155E6D.jpeg", "Gemini_Generated_Image_2wam6y2wam6y2wam.jpg", "Gemini_Generated_Image_391xt6391xt6391x.jpg", "Gemini_Generated_Image_iv6n3tiv6n3tiv6n.jpg", "Gemini_Generated_Image_ncjt3oncjt3oncjt.jpg", "Gemini_Generated_Image_sciquxsciquxsciq.jpg", "Gemini_Generated_Image_upnib3upnib3upni.jpg", "Gemini_Generated_Image_wryhr0wryhr0wryh.jpg", "Gemini_Generated_Image_xscbqexscbqexscb.jpg", "IMG_4023.jpeg", "IMG_4024.jpeg", "IMG_4026.jpeg", "IMG_4027.jpeg", "IMG_4028.jpeg", "IMG_4029.jpeg", "IMG_4030.jpeg", "IMG_4033.jpeg", "IMG_4034.jpeg", "IMG_4035.jpeg", "IMG_4036.jpeg", "IMG_4037.jpeg", "IMG_4038.jpeg", "IMG_4039.jpeg", "IMG_4040.jpeg", "IMG_4041.jpeg", "IMG_4044.jpeg", "IMG_4046.jpeg", "IMG_4047.jpeg", "IMG_4063.jpeg", "IMG_4066.jpeg", "IMG_4069.jpeg", "IMG_4080.jpeg", "IMG_4081.jpeg", "IMG_4082.jpeg", "IMG_4085.jpeg", "IMG_4091.jpeg", "IMG_4095.jpeg", "IMG_4097.jpeg", "IMG_4098.jpeg", "botanical-memory-frame_2026-09-11_1302.jpeg", "feather-heart-keychain_2026-09-11_1302.jpeg", "forest-landscape-block_2026-09-11_1302.jpeg"];
+let gwEnabled = true;   // website intro gallery on/off (data.enabled; missing = on)
 let gwSlots = [], gwRepoPhotos = null, gwPickIdx = 0, gwPickFilter = 'all', gwDirty = false;
 
 const gwFile = u => String(u||'').split('?')[0].split('/').pop();
@@ -4486,6 +4502,8 @@ async function renderGalleryWalk(){
   try {
     const rows = await sb.query('gallery', { select:'*', eq:{ id:'walk' } });
     saved = rows && rows[0] && rows[0].data && Array.isArray(rows[0].data.slots) ? rows[0].data.slots : null;
+    gwEnabled = !(rows && rows[0] && rows[0].data && rows[0].data.enabled === false);
+    gwShowEnabled();
     gwStatus(saved ? 'Showing what is live on the website now.' : 'Showing the default pieces — nothing saved yet.');
   } catch(e){
     if (/gallery|relation|schema|404|PGRST/i.test(String(e.message||e))) gwStatus(gwSetupMsg(), 'err');
@@ -4538,7 +4556,7 @@ async function gwSave(){
   const btn = document.getElementById('gw-save'); btn.disabled = true;
   try {
     const slots = gwSlots.map(sl => { const o = {}; if (sl.piece_id!=null && sl.piece_id!=='') o.piece_id = sl.piece_id; if (sl.src) o.src = sl.src; else if (o.piece_id!=null) o.img = +sl.img||0; if ((sl.title||'').trim()) o.title = sl.title.trim(); return o; });
-    await sb.upsert('gallery', { id:'walk', data:{ slots }, updated_at:new Date().toISOString() }, 'id');
+    await sb.upsert('gallery', { id:'walk', data:{ slots, enabled: gwEnabled }, updated_at:new Date().toISOString() }, 'id');
     gwDirty = false;
     gwStatus('✅ Saved — the website’s Gallery Walk now shows these pictures.', 'ok');
     showToast('🏛️ Gallery Walk updated on your website','t-success');
@@ -4546,6 +4564,29 @@ async function gwSave(){
     if (/gallery|relation|schema|404|PGRST/i.test(String(e.message||e))) gwStatus(gwSetupMsg(), 'err');
     else gwStatus('Could not save: '+gwEsc(e.message||e), 'err');
   } finally { btn.disabled = false; }
+}
+
+// ── intro gallery on/off (added 2026-12-10_0110 UTC) ──
+// Saves straight away, merged into the saved row so the chosen pictures (and
+// any unsaved picture edits on screen) are left alone.
+function gwShowEnabled(){
+  const cb = document.getElementById('gw-enabled'), lb = document.getElementById('gw-enabled-label');
+  if (cb) cb.checked = gwEnabled;
+  if (lb) lb.textContent = gwEnabled ? 'Intro gallery is ON' : 'Intro gallery is OFF';
+}
+async function gwSetEnabled(on){
+  const cb = document.getElementById('gw-enabled'), was = gwEnabled;
+  gwEnabled = !!on; gwShowEnabled(); if (cb) cb.disabled = true;
+  try {
+    const rows = await sb.query('gallery', { select:'*', eq:{ id:'walk' } });
+    const data = Object.assign({}, rows && rows[0] && rows[0].data || {}, { enabled: gwEnabled });
+    await sb.upsert('gallery', { id:'walk', data, updated_at:new Date().toISOString() }, 'id');
+    showToast(gwEnabled ? '🏛️ Intro gallery turned ON for your website' : '🏛️ Intro gallery turned OFF — the website opens straight to the home page', 't-success');
+  } catch(e){
+    gwEnabled = was; gwShowEnabled();
+    if (/gallery|relation|schema|404|PGRST/i.test(String(e.message||e))) gwStatus(gwSetupMsg(), 'err');
+    else gwStatus('Could not change the intro gallery: '+gwEsc(e.message||e), 'err');
+  } finally { if (cb) cb.disabled = false; }
 }
 
 // ── photo library picker ──
